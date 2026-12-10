@@ -20,6 +20,7 @@ test("Pannello pubblico: aggiornamento normale e forzato senza login",()=>{
 });
 test("Solo il backend invia workflow_dispatch: nessuna credenziale nel frontend",()=>{
  assert.match(workflow,/^\s+workflow_dispatch:\s*$/m);
+ assert.match(workflow,/cp index\.html app\.js week\.js style\.css sw\.js manifest\.webmanifest refresh-api\.json public\//);
  assert.match(app,/method:"POST",mode:"cors",cache:"no-store",credentials:"omit"/);
  assert.doesNotMatch(html+app,/api\.github\.com\/repos\/[^" ]+\/dispatches/);
  assert.doesNotMatch(html+app,/(?:Authorization:\s*Bearer|github_pat_[A-Za-z0-9]|ghp_[A-Za-z0-9]|GITHUB_ACTIONS_TOKEN)/);

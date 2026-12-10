@@ -89,7 +89,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p public/icons public/logos
-          cp index.html app.js week.js style.css sw.js manifest.webmanifest public/
+          cp index.html app.js week.js style.css sw.js manifest.webmanifest refresh-api.json public/
           cp -R logos/. public/logos/
           python - <<'PY'
           from PIL import Image
