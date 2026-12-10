@@ -1,9 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "virtus-fipav-refresh",
+  "name": "virtus-volley-refresh",
   "main": "src/index.mjs",
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
+  "keep_vars": true,
   "durable_objects": {
     "bindings": [{"name": "COORDINATOR", "class_name": "RefreshCoordinator"}]
   },

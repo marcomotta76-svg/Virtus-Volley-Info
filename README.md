@@ -64,8 +64,7 @@ Per attivare il servizio una volta sola:
    write**, senza permessi Contents: Write, e durata di scadenza ragionevole.
    Non incollare questo token in chat, in GitHub o nel codice del frontend.
 3. Esegui dalla cartella worker/refresh: npx wrangler login; npx wrangler deploy;
-   poi npx wrangler secret put GITHUB_ACTIONS_TOKEN. Incolla il token solo
-   nel terminale/dash Cloudflare in modalità segreto.
+   se il segreto GITHUB_TOKEN manca, aggiungilo come segreto di Cloudflare.
 4. Prendi l'URL HTTPS del Worker restituito da Wrangler e impostalo nel solo file
    refresh-api.json come valore di endpoint (senza barra finale).
 5. Verifica GET /status e POST /force, il countdown di 15 minuti, la
