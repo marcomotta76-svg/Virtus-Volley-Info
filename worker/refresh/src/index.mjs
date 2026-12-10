@@ -31,10 +31,10 @@ function currentView(s, now) {
 }
 function blank(){return {active:false,lastForcedAt:0,runId:null,lastOutcome:null,lastCheckAt:0};}
 async function github(env,method,path,body) {
-  const request = env.TEST_FETCH || fetch;
+  const request = env.TEST_FETCH || ((url, options) => fetch(url,options));
   const response=await request(API+path, {
-    method,redirect:"error",signal:AbortSignal.timeout(10000),
-    headers:{...GH_HEADERS,Authorization:"Bearer "+env.GITHUB_TOKEN,
+    method,redirect:"manual",signal:AbortSignal.timeout(10000),
+    headers:{...GH_HEADERS,Authorization:"Bearer "+env.GITHUB_TOKEN.trim(),
       ...(body?{"Content-Type":"application/json"}:{})},
     ...(body?{body:JSON.stringify(body)}:{})
   });
@@ -119,9 +119,11 @@ export class RefreshCoordinator {
         await this.writeIfUnchanged(decision.reservedAt,decision.state);
         return reply({status:"running",reason:"automatic_in_progress",remainingSeconds:0,runId:other.id},409);
       }
-    }catch{
+    }catch(error){
       await this.writeIfUnchanged(decision.reservedAt,decision.state);
-      return reply({status:"unavailable",reason:"github_unreachable"},503);
+      const denied=error.httpStatus===401||error.httpStatus===403;
+      console.warn("GitHub workflow listing failed",error.httpStatus||error.name);
+      return reply({status:"unavailable",reason:denied?"github_authorization":"github_unreachable"},503);
     }
     try{
       const data=await github(this.env,"POST","/actions/workflows/"+WORKFLOW+"/dispatches",{ref:"main"});
