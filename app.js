@@ -199,7 +199,7 @@ function renderSearch(){
 /* Public FIPAV refresh: all users share the same 15-minute server cooldown.
    refresh-api.json is enabled only after deploying the protected backend. */
 const REFRESH_INTERVAL_MS=20000;
-const refreshService={url:null,timer:null,checking:false,submitting:false,trackedRunId:null,alreadyLoadedRunId:null};
+const refreshService={url:null,timer:null,checking:false,submitting:false,trackedRunId:null,alreadyLoadedRunId:null,initToken:0};
 function refreshStatus(message){
  const el=$("#refresh-status");
  if(el)el.textContent=message;
@@ -213,8 +213,10 @@ function updateRefreshMeta(){
 }
 function closeRefreshPanel(){
  $("#refresh-overlay").hidden=true;
+ refreshService.initToken++;
  if(refreshService.timer)clearInterval(refreshService.timer);
  refreshService.timer=null;
+ stopLegacyMonitor();
  $("#refresh-button")?.focus();
 }
 async function checkPublishedRefresh(){
@@ -277,14 +279,17 @@ async function pollPublicRefreshStatus(){
  }finally{refreshService.checking=false}
 }
 async function initPublicRefresh(){
+ const token=++refreshService.initToken;
  try{
   const response=await fetch("./refresh-api.json?nocache="+Date.now(),{cache:"no-store"});
   if(!response.ok)throw Error("Configurazione non disponibile");
   const config=await response.json();
+  if(token!==refreshService.initToken||$("#refresh-overlay").hidden)return;
   const url=typeof config.endpoint==="string"?config.endpoint.trim().replace(/\/+$/,""):"";
   if(!url)return;
   if(new URL(url).protocol!=="https:")throw Error("Indirizzo servizio non valido");
   refreshService.url=url;
+  stopLegacyMonitor();
   $("#refresh-public").hidden=false;
   $("#refresh-legacy").hidden=true;
   await pollPublicRefreshStatus();
@@ -324,6 +329,46 @@ async function forceFipavRefresh(){
   button.disabled=false;
  }
 }
+/* Transitional fallback until the protected public backend is deployed.
+   Do not remove while refresh-api.json has an empty endpoint. */
+const legacyMonitor={timer:null,baseline:null,startedAt:0,checking:false};
+function stopLegacyMonitor(message){
+ if(legacyMonitor.timer)clearInterval(legacyMonitor.timer);
+ legacyMonitor.timer=null;
+ legacyMonitor.checking=false;
+ const stop=$("#refresh-stop");
+ if(stop)stop.hidden=true;
+ if(message)refreshStatus(message);
+}
+async function pollLegacyMonitor(){
+ if(!legacyMonitor.timer||legacyMonitor.checking||document.visibilityState==="hidden"||S.loading)return;
+ if(Date.now()-legacyMonitor.startedAt>12*60*1000){
+   stopLegacyMonitor("Non è stata rilevata una nuova pubblicazione. Verifica lo stato su GitHub.");
+   return;
+ }
+ legacyMonitor.checking=true;
+ try{
+  const result=await loadData(true,true);
+  if(!result||!legacyMonitor.timer)return;
+  if(result.fetched&&Date.parse(result.updatedAt||"")>Date.parse(legacyMonitor.baseline||"1970-01-01")){
+    stopLegacyMonitor("Nuova raccolta FIPAV pubblicata e caricata nell'app!");
+    toast("Nuovi dati FIPAV disponibili");
+  }else if(!result.fetched){
+    refreshStatus("Controllo temporaneamente non disponibile. Riproverò.");
+  }else{
+    refreshStatus("Attendo una nuova pubblicazione FIPAV dopo la richiesta su GitHub.");
+  }
+ }finally{legacyMonitor.checking=false}
+}
+function startLegacyMonitor(){
+ stopLegacyMonitor();
+ legacyMonitor.baseline=S.data?.updatedAt||null;
+ legacyMonitor.startedAt=Date.now();
+ legacyMonitor.timer=setInterval(pollLegacyMonitor,REFRESH_INTERVAL_MS);
+ $("#refresh-stop").hidden=false;
+ refreshStatus("Su GitHub premi Run workflow. Torna nell'app: controllerò la nuova pubblicazione.");
+}
+
 function openRefreshPanel(){
  if(S.searchOpen)closeSearch();
  $("#refresh-overlay").hidden=false;
@@ -374,6 +419,8 @@ function events(){
  $("#refresh-overlay").addEventListener("click",e=>{if(e.target.id==="refresh-overlay")closeRefreshPanel()});
  $("#refresh-check").addEventListener("click",checkPublishedRefresh);
  $("#refresh-force").addEventListener("click",forceFipavRefresh);
+ $("#refresh-open-github").addEventListener("click",startLegacyMonitor);
+ $("#refresh-stop").addEventListener("click",()=>stopLegacyMonitor("Controllo interrotto."));
  $("#view").addEventListener("click",e=>{
   if(e.target.closest("#change-favorite")){openSearch(true);return}
   const fav=e.target.closest("#set-favorite");if(fav){S.favorite=fav.dataset.team;try{localStorage.setItem(KEY_FAVORITE,S.favorite)}catch{};toast("Squadra preferita aggiornata");render();return}
@@ -401,6 +448,7 @@ function events(){
  document.addEventListener("visibilitychange",()=>{
    if(document.visibilityState!=="visible")return;
    if(refreshService.url)pollPublicRefreshStatus();
+   if(legacyMonitor.timer)pollLegacyMonitor();
    else if(S.data)loadData();
  });
  setupServiceWorker();

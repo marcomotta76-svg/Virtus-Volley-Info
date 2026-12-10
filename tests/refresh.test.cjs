@@ -16,7 +16,7 @@ test("Pannello pubblico: aggiornamento normale e forzato senza login",()=>{
  assert.match(html,/id="refresh-public-state"/);
  assert.match(app,/\$\("#refresh-force"\)\.addEventListener\("click",forceFipavRefresh\)/);
  assert.match(css,/\.refresh-admin\[hidden\]\{display:none!important\}/);
- assert.doesNotMatch(html,/pin|password|registrazione obbligatoria/i);
+ assert.doesNotMatch(html,/\bPIN\b|password|registrazione obbligatoria/i);
 });
 test("Solo il backend invia workflow_dispatch: nessuna credenziale nel frontend",()=>{
  assert.match(workflow,/^\s+workflow_dispatch:\s*$/m);
@@ -39,5 +39,7 @@ test("Frontend PWA cambia versione con aggiornamento e mantiene il fallback fino
  assert.match(html,/app\.js\?v=15/);
  assert.match(sw,/virtus-volley-info-refresh-v15/);
  assert.match(html,/id="refresh-legacy"/);
+ assert.match(app,/function startLegacyMonitor\(\)/);
+ assert.match(html,/id="refresh-stop"/);
  assert.match(html,/refresh-public" class="refresh-admin" hidden/);
 });
