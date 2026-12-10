@@ -19,7 +19,7 @@ Il sistema `importer/direct.py` legge direttamente:
 - [FIPAV Caserta](https://caserta.portalefipav.net/), calendari completi e classifiche di nove campionati territoriali e interterritoriali, compreso l'Under 14 Maschile Interritoriale (ID FIPAV 94865).
 - [FIPAV Campania](https://www.fipavcampania.it/mobile/), calendario, classifica e pagine di dettaglio della Serie D femminile, girone C.
 
-Il workflow `.github/workflows/pages.yml` aggiorna il sito automaticamente ogni tre ore, con controllo del formato e della coerenza dei dati. Se una fonte non risponde o un girone risulta illeggibile, il workflow fallisce e **non sostituisce la copia valida già pubblicata**.
+Il workflow `.github/workflows/pages.yml` aggiorna il sito con una programmazione mirata alle gare: **ogni 30 minuti dal lunedì al venerdì 17:17–23:47 e il sabato/domenica 09:17–23:47**, con due ulteriori controlli dopo mezzanotte nelle notti di venerdì, sabato e domenica. Fuori dalle fasce di gara mantiene aggiornamenti distanziati (~3 ore). Tutti gli orari usano `Europe/Rome`, con cambio automatico tra ora solare e legale; GitHub Actions può ritardare le esecuzioni. La PWA mostra gli ultimi dati effettivamente pubblicati, non un live score. Se una fonte non risponde o un girone risulta illeggibile, il workflow fallisce e **non sostituisce la copia valida già pubblicata**.
 
 Le date e i parziali del campionato regionale provengono direttamente dalle pagine delle gare; quando disponibili vengono riutilizzati dalla precedente copia **già acquisita autonomamente** per limitare le richieste.
 
