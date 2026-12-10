@@ -7,30 +7,37 @@ const html=fs.readFileSync("index.html","utf8");
 const css=fs.readFileSync("style.css","utf8");
 const workflow=fs.readFileSync(".github/workflows/pages.yml","utf8");
 const sw=fs.readFileSync("sw.js","utf8");
+const cfg=JSON.parse(fs.readFileSync("refresh-api.json","utf8"));
 
-test("Il pulsante di aggiornamento apre il pannello dedicato",()=>{
-  assert.match(html,/id="refresh-overlay"/);
-  assert.match(html,/id="refresh-check"/);
-  assert.match(html,/id="refresh-status"/);
-  assert.match(app,/\$\("#refresh-button"\)\.addEventListener\("click",openRefreshPanel\)/);
-  assert.match(css,/\.refresh-overlay\[hidden\]\{display:none/);
+test("Pannello pubblico: aggiornamento normale e forzato senza login",()=>{
+ assert.match(html,/id="refresh-overlay"/);
+ assert.match(html,/id="refresh-check"/);
+ assert.match(html,/id="refresh-force"/);
+ assert.match(html,/id="refresh-public-state"/);
+ assert.match(app,/\$\("#refresh-force"\)\.addEventListener\("click",forceFipavRefresh\)/);
+ assert.match(css,/\.refresh-admin\[hidden\]\{display:none!important\}/);
+ assert.doesNotMatch(html,/pin|password|registrazione obbligatoria/i);
 });
-test("Avvio straordinario richiede autenticazione su GitHub, nessun token nel frontend",()=>{
-  assert.match(html,/https:\/\/github\.com\/marcomotta76-svg\/Virtus-Volley-Info\/actions\/workflows\/pages\.yml/);
-  assert.match(html,/id="refresh-open-github"[^>]*target="_blank" rel="noopener noreferrer"/);
-  assert.match(workflow,/^\s+workflow_dispatch:\s*$/m);
-  assert.doesNotMatch(html+app,/api\.github\.com\/repos\/[^" ]+\/dispatches/);
-  assert.doesNotMatch(html+app,/(?:Authorization:\s*Bearer|github_pat_[A-Za-z0-9]|ghp_[A-Za-z0-9])/);
+test("Solo il backend invia workflow_dispatch: nessuna credenziale nel frontend",()=>{
+ assert.match(workflow,/^\s+workflow_dispatch:\s*$/m);
+ assert.match(app,/method:"POST",mode:"cors",cache:"no-store",credentials:"omit"/);
+ assert.doesNotMatch(html+app,/api\.github\.com\/repos\/[^" ]+\/dispatches/);
+ assert.doesNotMatch(html+app,/(?:Authorization:\s*Bearer|github_pat_[A-Za-z0-9]|ghp_[A-Za-z0-9]|GITHUB_ACTIONS_TOKEN)/);
+ assert.equal(cfg.endpoint,"","Servizio pubblico non va attivato prima del deploy Worker");
 });
-test("Monitor pubblicazione controlla timestamp senza dichiarare un avvio inesistente",()=>{
-  assert.match(app,/function startRefreshMonitor\(\)/);
-  assert.match(app,/function pollRequestedRefresh\(\)/);
-  assert.match(app,/result\.fetched&&Number\.isFinite\(updated\)&&updated>original/);
-  assert.match(app,/REFRESH_MAX_WAIT_MS=12\*60\*1000/);
-  assert.match(app,/Su GitHub premi Run workflow e conferma/);
+test("Gestione blocchi globali 15 min e stato pubblicazione",()=>{
+ assert.match(app,/function pollPublicRefreshStatus\(\)/);
+ assert.match(app,/response\.status===429/);
+ assert.match(app,/response\.status===409/);
+ assert.match(app,/refreshCountdown\(result\.remainingSeconds\)/);
+ assert.match(app,/data\.lastOutcome==="success"/);
+ assert.match(app,/result=await loadData\(true,true\)/);
+ assert.doesNotMatch(app,/Su GitHub premi Run workflow e conferma/);
 });
-test("Aggiornamento PWA include pagina HTML e JS versionati",()=>{
-  assert.match(html,/style\.css\?v=14/);
-  assert.match(html,/app\.js\?v=14/);
-  assert.match(sw,/virtus-volley-info-academy-v14/);
+test("Frontend PWA cambia versione con aggiornamento e mantiene il fallback fino al deploy",()=>{
+ assert.match(html,/style\.css\?v=15/);
+ assert.match(html,/app\.js\?v=15/);
+ assert.match(sw,/virtus-volley-info-refresh-v15/);
+ assert.match(html,/id="refresh-legacy"/);
+ assert.match(html,/refresh-public" class="refresh-admin" hidden/);
 });

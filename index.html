@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch.png">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <title>Virtus Caserta · Volley Info</title>
 </head>
 <body>
@@ -62,19 +62,23 @@
         </div>
         <p id="refresh-last" class="refresh-last">Caricamento dello stato dati…</p>
         <button type="button" class="action-button refresh-check" id="refresh-check">Controlla i dati pubblicati</button>
-        <div class="refresh-admin">
+        <div id="refresh-public" class="refresh-admin" hidden>
+          <h3>Aggiornamento manuale FIPAV</h3>
+          <p>Disponibile per tutti, senza registrazione. Il server impedisce raccolte contemporanee e nuovi avvii nei 15 minuti successivi a una richiesta.</p>
+          <button type="button" class="action-button refresh-force" id="refresh-force">Forza aggiornamento FIPAV</button>
+          <p class="refresh-public-state" id="refresh-public-state" role="status" aria-live="polite">Verifico la disponibilità dell'aggiornamento…</p>
+        </div>
+        <div id="refresh-legacy" class="refresh-admin">
           <h3>Aggiornamento straordinario</h3>
-          <p>Per avviare una nuova raccolta direttamente dai portali FIPAV occorre essere gestore del repository GitHub.</p>
-          <a class="action-button secondary refresh-github-link" id="refresh-open-github" href="https://github.com/marcomotta76-svg/Virtus-Volley-Info/actions/workflows/pages.yml" target="_blank" rel="noopener noreferrer">Apri raccolta FIPAV su GitHub</a>
-          <p class="refresh-instructions">Su GitHub premi <strong>Run workflow</strong>, poi di nuovo <strong>Run workflow</strong>. Torna qui: l'app controllerà la nuova pubblicazione.</p>
+          <p>Il pulsante pubblico di raccolta forzata sarà disponibile non appena sarà attivato il servizio protetto.</p>
+          <a class="action-button secondary refresh-github-link" id="refresh-open-github" href="https://github.com/marcomotta76-svg/Virtus-Volley-Info/actions/workflows/pages.yml" target="_blank" rel="noopener noreferrer">Apri raccolta FIPAV su GitHub (temporaneo)</a>
         </div>
         <p id="refresh-status" class="refresh-status" role="status" aria-live="polite"></p>
-        <button id="refresh-stop" class="inline-button" type="button" hidden>Interrompi il controllo</button>
       </section>
     </div>
     <div class="toast" role="status" aria-live="polite" id="toast" hidden></div>
   </div>
-  <script src="week.js?v=14" defer></script>
-  <script src="app.js?v=14" defer></script>
+  <script src="week.js?v=15" defer></script>
+  <script src="app.js?v=15" defer></script>
 </body>
 </html>

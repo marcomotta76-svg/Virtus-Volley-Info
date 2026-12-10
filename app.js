@@ -196,9 +196,10 @@ function renderSearch(){
 /* GitHub Pages non può avviare workflow senza autenticazione.
    Il link richiede l'accesso del gestore; la PWA verifica solo l'archivio pubblicato.
    Nessuna credenziale GitHub deve mai essere inserita nel browser pubblico. */
-const refreshMonitor={timer:null,active:false,checking:false,baseline:null,startedAt:0};
+/* Public FIPAV refresh: all users share the same 15-minute server cooldown.
+   refresh-api.json is enabled only after deploying the protected backend. */
 const REFRESH_INTERVAL_MS=20000;
-const REFRESH_MAX_WAIT_MS=12*60*1000;
+const refreshService={url:null,timer:null,checking:false,submitting:false,trackedRunId:null,alreadyLoadedRunId:null};
 function refreshStatus(message){
  const el=$("#refresh-status");
  if(el)el.textContent=message;
@@ -210,17 +211,10 @@ function updateRefreshMeta(){
    ?"Ultima raccolta FIPAV pubblicata: "+fmt(S.data.updatedAt,{day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"})
    :"Nessun archivio FIPAV ancora disponibile.";
 }
-function stopRefreshMonitor(message){
- if(refreshMonitor.timer)clearInterval(refreshMonitor.timer);
- refreshMonitor.timer=null;
- refreshMonitor.active=false;
- refreshMonitor.checking=false;
- $("#refresh-stop").hidden=true;
- if(message)refreshStatus(message);
-}
 function closeRefreshPanel(){
  $("#refresh-overlay").hidden=true;
- stopRefreshMonitor();
+ if(refreshService.timer)clearInterval(refreshService.timer);
+ refreshService.timer=null;
  $("#refresh-button")?.focus();
 }
 async function checkPublishedRefresh(){
@@ -234,6 +228,102 @@ async function checkPublishedRefresh(){
  else if(S.data)refreshStatus("Connessione non disponibile: restano i dati salvati del "+date);
  else refreshStatus("Impossibile verificare i dati. Riprova.");
 }
+function refreshCountdown(seconds){
+ const mins=Math.ceil(Number(seconds||0)/60);
+ return mins===1?"1 minuto":mins+" minuti";
+}
+function presentPublicStatus(data){
+ if($("#refresh-overlay").hidden)return;
+ const message=$("#refresh-public-state");
+ const remaining=refreshCountdown(data.remainingSeconds);
+ let label;
+ if(data.status==="running")label="Raccolta FIPAV già in corso. L'app controllerà quando viene pubblicata.";
+ else if(data.status==="cooldown")label="Prossimo aggiornamento forzato disponibile tra "+remaining+".";
+ else if(data.status==="ready")label="Puoi richiedere una nuova raccolta FIPAV.";
+ else label="Il servizio di aggiornamento forzato non è disponibile.";
+ if(data.lastOutcome==="failure")label+=" L'ultima raccolta non è riuscita.";
+ if(data.lastOutcome==="timeout")label+=" L'ultima raccolta non ha completato la verifica.";
+ if(message)message.textContent=label;
+ if(data.status==="running"&&data.runId)refreshService.trackedRunId=data.runId;
+ if(data.status==="running")refreshStatus("Aggiornamento FIPAV in corso: controllo automatico dei dati.");
+}
+async function pollPublicRefreshStatus(){
+ if(!refreshService.url||refreshService.checking||document.visibilityState==="hidden"||$("#refresh-overlay").hidden)return;
+ refreshService.checking=true;
+ try{
+  const response=await fetch(refreshService.url+"/status",{mode:"cors",cache:"no-store",credentials:"omit"});
+  const data=await response.json();
+  if(!response.ok)throw Error("Servizio non disponibile");
+  presentPublicStatus(data);
+  if(data.runId&&data.runId===refreshService.trackedRunId&&data.lastOutcome==="success"
+      &&data.status!=="running"&&refreshService.alreadyLoadedRunId!==data.runId){
+    refreshService.alreadyLoadedRunId=data.runId;
+    const result=await loadData(true,true);
+    if(result?.fetched){
+      updateRefreshMeta();
+      refreshStatus("Nuova raccolta FIPAV completata e dati pubblicati caricati.");
+      toast("Aggiornamento FIPAV completato");
+    }else{
+      refreshStatus("Raccolta completata. Riprova «Controlla i dati pubblicati».");
+    }
+  }
+  if(data.runId&&data.runId===refreshService.trackedRunId&&
+     (data.lastOutcome==="failure"||data.lastOutcome==="timeout")&&data.status!=="running"){
+    refreshService.trackedRunId=null;
+    refreshStatus("La nuova raccolta non è stata completata. I dati precedenti rimangono disponibili.");
+  }
+ }catch{
+  $("#refresh-public-state").textContent="Impossibile verificare il servizio. I dati già pubblicati restano disponibili.";
+ }finally{refreshService.checking=false}
+}
+async function initPublicRefresh(){
+ try{
+  const response=await fetch("./refresh-api.json?nocache="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw Error("Configurazione non disponibile");
+  const config=await response.json();
+  const url=typeof config.endpoint==="string"?config.endpoint.trim().replace(/\/+$/,""):"";
+  if(!url)return;
+  if(new URL(url).protocol!=="https:")throw Error("Indirizzo servizio non valido");
+  refreshService.url=url;
+  $("#refresh-public").hidden=false;
+  $("#refresh-legacy").hidden=true;
+  await pollPublicRefreshStatus();
+  refreshService.timer=setInterval(pollPublicRefreshStatus,REFRESH_INTERVAL_MS);
+ }catch{
+  // Fail closed: never attempt an unauthenticated GitHub dispatch directly.
+  refreshService.url=null;
+ }
+}
+async function forceFipavRefresh(){
+ if(!refreshService.url||refreshService.submitting)return;
+ refreshService.submitting=true;
+ const button=$("#refresh-force");
+ button.disabled=true;
+ refreshStatus("Richiedo una nuova raccolta FIPAV...");
+ try{
+  const response=await fetch(refreshService.url+"/force",{
+   method:"POST",mode:"cors",cache:"no-store",credentials:"omit"
+  });
+  const result=await response.json();
+  presentPublicStatus(result);
+  if(response.status===202){
+   refreshService.trackedRunId=result.runId||null;
+   refreshStatus("Richiesta accettata. Avvio della raccolta FIPAV: controllo automatico attivo.");
+  }else if(response.status===429||result.reason==="cooldown"){
+   refreshStatus("Richiesta bloccata: attendi "+refreshCountdown(result.remainingSeconds)+" dall'ultimo avvio forzato.");
+  }else if(response.status===409){
+   refreshStatus("Una raccolta FIPAV è già in corso. Non ne avvio un'altra.");
+  }else{
+   refreshStatus("Impossibile avviare la raccolta FIPAV ora. Riprova più tardi.");
+  }
+  await pollPublicRefreshStatus();
+ }catch{
+  refreshStatus("Servizio di aggiornamento non raggiungibile. Nessuna nuova raccolta confermata.");
+ }finally{
+  refreshService.submitting=false;
+  button.disabled=false;
+ }
+}
 function openRefreshPanel(){
  if(S.searchOpen)closeSearch();
  $("#refresh-overlay").hidden=false;
@@ -241,37 +331,7 @@ function openRefreshPanel(){
  refreshStatus("Controllo la versione dei dati attualmente pubblicata.");
  $("#refresh-check")?.focus();
  checkPublishedRefresh();
-}
-async function pollRequestedRefresh(){
- if(!refreshMonitor.active||refreshMonitor.checking||S.loading||document.visibilityState==="hidden")return;
- if(Date.now()-refreshMonitor.startedAt>REFRESH_MAX_WAIT_MS){
-   stopRefreshMonitor("Nessuna nuova pubblicazione rilevata entro 12 minuti. Verifica l'esito del workflow su GitHub.");
-   return;
- }
- refreshMonitor.checking=true;
- try{
-   const result=await loadData(true,true);
-   if(!refreshMonitor.active||!result)return;
-   const updated=Date.parse(result.updatedAt||"");
-   const original=Date.parse(refreshMonitor.baseline||"1970-01-01");
-   if(result.fetched&&Number.isFinite(updated)&&updated>original){
-     stopRefreshMonitor("Nuova raccolta FIPAV pubblicata e caricata nell'app!");
-     toast("Nuovi risultati FIPAV disponibili");
-   }else if(!result.fetched){
-     refreshStatus("Non riesco a controllare la pubblicazione. Riproverò automaticamente.");
-   }else{
-     refreshStatus("Nessuna nuova pubblicazione rilevata. Se hai avviato Run workflow su GitHub, il controllo continua automaticamente.");
-   }
- }finally{refreshMonitor.checking=false}
-}
-function startRefreshMonitor(){
- stopRefreshMonitor();
- refreshMonitor.baseline=S.data?.updatedAt||null;
- refreshMonitor.startedAt=Date.now();
- refreshMonitor.active=true;
- $("#refresh-stop").hidden=false;
- refreshStatus("Su GitHub premi Run workflow e conferma. Torna nell'app: controllerò la nuova pubblicazione per 12 minuti.");
- refreshMonitor.timer=setInterval(pollRequestedRefresh,REFRESH_INTERVAL_MS);
+ initPublicRefresh();
 }
 
 /* Controlla l'aggiornamento PWA anche quando torna in primo piano.
@@ -313,8 +373,7 @@ function events(){
  $("#refresh-close").addEventListener("click",closeRefreshPanel);
  $("#refresh-overlay").addEventListener("click",e=>{if(e.target.id==="refresh-overlay")closeRefreshPanel()});
  $("#refresh-check").addEventListener("click",checkPublishedRefresh);
- $("#refresh-open-github").addEventListener("click",startRefreshMonitor);
- $("#refresh-stop").addEventListener("click",()=>stopRefreshMonitor("Controllo interrotto. Gli aggiornamenti automatici continuano normalmente."));
+ $("#refresh-force").addEventListener("click",forceFipavRefresh);
  $("#view").addEventListener("click",e=>{
   if(e.target.closest("#change-favorite")){openSearch(true);return}
   const fav=e.target.closest("#set-favorite");if(fav){S.favorite=fav.dataset.team;try{localStorage.setItem(KEY_FAVORITE,S.favorite)}catch{};toast("Squadra preferita aggiornata");render();return}
@@ -341,7 +400,7 @@ function events(){
  });
  document.addEventListener("visibilitychange",()=>{
    if(document.visibilityState!=="visible")return;
-   if(refreshMonitor.active)pollRequestedRefresh();
+   if(refreshService.url)pollPublicRefreshStatus();
    else if(S.data)loadData();
  });
  setupServiceWorker();

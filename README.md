@@ -45,3 +45,38 @@ L'app non richiede login, non contiene chat, convocazioni, registrazioni o scout
 ## Logo Virtus in alta definizione
 
 La PWA usa `logos/virtus_caserta_hq.webp` ottenuto dal PNG ufficiale `https://www.virtuscaserta.com/images/negativo@4x.png` (1732x2310 pixel), scalato in WebP trasparente con alta qualità. GitHub Actions ne controlla risoluzione e proporzioni; dopo la prima pubblicazione salva una copia nel repository e la riutilizza se il sito ufficiale non è momentaneamente raggiungibile. Il vecchio PNG a risoluzione ridotta non viene più utilizzato nella UI.
+
+
+## Aggiornamento forzato pubblico (servizio opzionale)
+Il comando per forzare una raccolta FIPAV è progettato per essere uguale per tutti,
+senza account, password o PIN. Il backend usa una singola istanza Cloudflare Durable
+Object con storage SQLite (concorrenza atomica) e impone **15 minuti globali** fra
+due avvii manuali. Blocca nuove richieste se un workflow è già in corso, anche
+quando avviato automaticamente. Espone soltanto uno stato pubblico e il countdown:
+nessun token GitHub viene distribuito nell'app. I controlli programmati ogni
+30 minuti nelle fasce di gara non vengono modificati.
+
+Per attivare il servizio una volta sola:
+1. Crea/accedi a un account Cloudflare Workers, piano Free; da una postazione
+   autorizzata installa Wrangler e apri la cartella worker/refresh.
+2. Crea su GitHub un **Fine-grained Personal Access Token** limitato al solo
+   repository marcomotta76-svg/Virtus-Volley-Info, con permesso **Actions: Read and
+   write**, senza permessi Contents: Write, e durata di scadenza ragionevole.
+   Non incollare questo token in chat, in GitHub o nel codice del frontend.
+3. Esegui dalla cartella worker/refresh: npx wrangler login; npx wrangler deploy;
+   poi npx wrangler secret put GITHUB_ACTIONS_TOKEN. Incolla il token solo
+   nel terminale/dash Cloudflare in modalità segreto.
+4. Prendi l'URL HTTPS del Worker restituito da Wrangler e impostalo nel solo file
+   refresh-api.json come valore di endpoint (senza barra finale).
+5. Verifica GET /status e POST /force, il countdown di 15 minuti, la
+   mancata duplicazione e la pubblicazione su GitHub Pages.
+
+Il file refresh-api.json è inizialmente disattivato (endpoint vuoto), per
+evitare di mostrare una funzione non operativa. Fino alla prima attivazione,
+il vecchio accesso a GitHub rimane disponibile come alternativa temporanea.
+Solo dopo aver configurato il segreto e distribuito il Worker si potrà
+attivare il comando pubblico aggiornando la configurazione.
+
+Cloudflare Worker e Durable Objects sono disponibili anche nel piano Free,
+entro le rispettive quote. Non si può garantire un aggiornamento istantaneo:
+l'esecuzione di GitHub Actions e la pubblicazione richiedono alcuni minuti.

@@ -105,3 +105,9 @@
 @media(max-width:330px){
  .match-team-academy{font-size:10px;gap:2px}
 }
+
+/* Aggiornamento FIPAV pubblico: stesso comportamento per tutti gli utenti. */
+.refresh-force{width:100%;display:block;background:var(--orange);color:#182136;border:0;border-radius:12px;padding:13px;font-size:14px;font-weight:850}
+.refresh-force:disabled{opacity:.62;cursor:progress}
+.refresh-public-state{margin:11px 0 0!important;line-height:1.55;color:#d9e8ff!important;font-size:12px}
+.refresh-admin[hidden]{display:none!important}
