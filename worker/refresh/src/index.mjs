@@ -119,9 +119,11 @@ export class RefreshCoordinator {
         await this.writeIfUnchanged(decision.reservedAt,decision.state);
         return reply({status:"running",reason:"automatic_in_progress",remainingSeconds:0,runId:other.id},409);
       }
-    }catch{
+    }catch(error){
       await this.writeIfUnchanged(decision.reservedAt,decision.state);
-      return reply({status:"unavailable",reason:"github_unreachable"},503);
+      const denied=error.httpStatus===401||error.httpStatus===403;
+      console.warn("GitHub workflow listing failed",error.httpStatus||error.name);
+      return reply({status:"unavailable",reason:denied?"github_authorization":"github_unreachable"},503);
     }
     try{
       const data=await github(this.env,"POST","/actions/workflows/"+WORKFLOW+"/dispatches",{ref:"main"});
