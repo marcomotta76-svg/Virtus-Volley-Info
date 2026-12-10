@@ -31,10 +31,10 @@ function currentView(s, now) {
 }
 function blank(){return {active:false,lastForcedAt:0,runId:null,lastOutcome:null,lastCheckAt:0};}
 async function github(env,method,path,body) {
-  const request = env.TEST_FETCH || fetch;
+  const request = env.TEST_FETCH || ((url, options) => fetch(url,options));
   const response=await request(API+path, {
     method,redirect:"error",signal:AbortSignal.timeout(10000),
-    headers:{...GH_HEADERS,Authorization:"Bearer "+env.GITHUB_TOKEN,
+    headers:{...GH_HEADERS,Authorization:"Bearer "+env.GITHUB_TOKEN.trim(),
       ...(body?{"Content-Type":"application/json"}:{})},
     ...(body?{body:JSON.stringify(body)}:{})
   });
