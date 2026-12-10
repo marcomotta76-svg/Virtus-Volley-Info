@@ -4,10 +4,28 @@
   "main": "src/index.mjs",
   "compatibility_date": "2026-12-10",
   "workers_dev": true,
-  "preview_urls": false,
   "keep_vars": true,
   "durable_objects": {
-    "bindings": [{"name": "COORDINATOR", "class_name": "RefreshCoordinator"}]
+    "bindings": [
+      {
+        "name": "COORDINATOR",
+        "class_name": "RefreshCoordinator"
+      }
+    ]
   },
-  "migrations": [{"tag": "v1", "new_sqlite_classes": ["RefreshCoordinator"]}]
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "RefreshCoordinator"
+      ]
+    }
+  ],
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    }
+  }
 }
