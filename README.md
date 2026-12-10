@@ -56,26 +56,16 @@ quando avviato automaticamente. Espone soltanto uno stato pubblico e il countdow
 nessun token GitHub viene distribuito nell'app. I controlli programmati ogni
 30 minuti nelle fasce di gara non vengono modificati.
 
-Per attivare il servizio una volta sola:
-1. Crea/accedi a un account Cloudflare Workers, piano Free; da una postazione
-   autorizzata installa Wrangler e apri la cartella worker/refresh.
-2. Crea su GitHub un **Fine-grained Personal Access Token** limitato al solo
-   repository marcomotta76-svg/Virtus-Volley-Info, con permesso **Actions: Read and
-   write**, senza permessi Contents: Write, e durata di scadenza ragionevole.
-   Non incollare questo token in chat, in GitHub o nel codice del frontend.
-3. Esegui dalla cartella worker/refresh: npx wrangler login; npx wrangler deploy;
-   poi npx wrangler secret put GITHUB_ACTIONS_TOKEN. Incolla il token solo
-   nel terminale/dash Cloudflare in modalità segreto.
-4. Prendi l'URL HTTPS del Worker restituito da Wrangler e impostalo nel solo file
-   refresh-api.json come valore di endpoint (senza barra finale).
-5. Verifica GET /status e POST /force, il countdown di 15 minuti, la
-   mancata duplicazione e la pubblicazione su GitHub Pages.
+Il Worker esistente `virtus-volley-refresh` viene distribuito da Cloudflare
+Workers Builds, dal ramo `cloudflare-fipav-refresh` e dalla cartella
+`worker/refresh`. La migrazione SQLite è dichiarata in `wrangler.jsonc`.
+Il segreto Cloudflare `GITHUB_TOKEN` deve avere il permesso GitHub Actions
+`Read and write` per il solo repository `marcomotta76-svg/Virtus-Volley-Info`.
 
-Il file refresh-api.json è inizialmente disattivato (endpoint vuoto), per
-evitare di mostrare una funzione non operativa. Fino alla prima attivazione,
-il vecchio accesso a GitHub rimane disponibile come alternativa temporanea.
-Solo dopo aver configurato il segreto e distribuito il Worker si potrà
-attivare il comando pubblico aggiornando la configurazione.
+GitHub Pages legge l'URL pubblico da `refresh-api.json`. Un valore vuoto
+disattiva il comando pubblico e riattiva il collegamento di ripiego a GitHub.
+Dopo un deploy del Worker, verifica `GET /status` prima di eseguire un
+singolo `POST /force` attraverso il pulsante dell'app.
 
 Cloudflare Worker e Durable Objects sono disponibili anche nel piano Free,
 entro le rispettive quote. Non si può garantire un aggiornamento istantaneo:

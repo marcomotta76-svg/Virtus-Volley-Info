@@ -10,15 +10,19 @@ async function load(){
 }
 function setup(){
  let stored=null,dispatches=0,runs=[],currentRun=null,githubStatus=200;
+ let pendingTransaction=Promise.resolve();
  const storage={
    async get(){return stored?{...stored}:null},
-   async transaction(fn){
-     const tx={get:()=>storage.get(),put:async(k,val)=>{stored={...val}}};
-     return fn(tx);
+   transaction(fn){
+     const result=pendingTransaction.then(()=>fn({
+       get:()=>storage.get(),put:async(k,val)=>{stored={...val}}
+     }));
+     pendingTransaction=result.catch(()=>{});
+     return result;
    }
  };
  const env={
-  GITHUB_ACTIONS_TOKEN:"TEST_SECRET_DO_NOT_DEPLOY",
+  GITHUB_TOKEN:"TEST_SECRET_DO_NOT_DEPLOY",
   TEST_FETCH:async(url,request)=>{
     if(request.method==="POST"){dispatches++;
       if(githubStatus!==200)return new Response("No",{status:githubStatus});
@@ -45,8 +49,8 @@ test("L'app mostra pulsante pubblicamente ma nessun segreto GitHub",()=>{
  const worker=fs.readFileSync(workerPath,"utf8");
  assert.match(worker,/15 \* 60 \* 1000/);
  assert.match(worker,/storage\.transaction/);
- assert.match(worker,/GITHUB_ACTIONS_TOKEN/);
- assert.doesNotMatch(html+js,/GITHUB_ACTIONS_TOKEN|github_pat_|ghp_/);
+ assert.match(worker,/GITHUB_TOKEN/);
+ assert.doesNotMatch(html+js,/GITHUB_TOKEN|github_pat_|ghp_/);
  assert.match(html,/id="refresh-force"/);
 });
 test("Raccolta avviata una sola volta e seconda richiesta respinta anche da altro telefono",async()=>{
@@ -99,7 +103,7 @@ test("Errore GitHub certo: nessun cooldown addebitato",async()=>{
  assert.equal((await x.objectRequest("/force","POST")).status,202);
 });
 test("Senza segreto nessuna raccolta puo essere avviata",async()=>{
- const x=setup();delete x.env.GITHUB_ACTIONS_TOKEN;
+ const x=setup();delete x.env.GITHUB_TOKEN;
  const status=await x.objectRequest("/status");
  assert.equal(status.status,503);
  const trigger=await x.objectRequest("/force","POST");
@@ -117,4 +121,22 @@ test("Origini web diverse rifiutate e CORS esplicito",async()=>{
  const preflight=await app.fetch(new Request("https://worker.test/force",{method:"OPTIONS",headers:{"Origin":"https://marcomotta76-svg.github.io"}}),x.env);
  assert.equal(preflight.status,204);
  assert.equal(preflight.headers.get("Access-Control-Allow-Origin"),"https://marcomotta76-svg.github.io");
+});
+
+test("Richieste simultanee da più utenti producono un solo dispatch",async()=>{
+ const x=setup();
+ const responses=await Promise.all(Array.from({length:12},()=>x.objectRequest("/force","POST")));
+ assert.equal(responses.filter(response=>response.status===202).length,1);
+ assert.equal(responses.filter(response=>response.status===409).length,11);
+ assert.equal(x.count(),1);
+});
+test("Errore GitHub ambiguo conserva il blocco contro le richieste duplicate",async()=>{
+ const x=setup();
+ x.setGithubStatus(503);
+ const first=await x.objectRequest("/force","POST");
+ assert.equal(first.status,503);
+ assert.equal((await first.json()).reason,"dispatch_uncertain");
+ x.setGithubStatus(200);
+ assert.equal((await x.objectRequest("/force","POST")).status,409);
+ assert.equal(x.count(),1);
 });

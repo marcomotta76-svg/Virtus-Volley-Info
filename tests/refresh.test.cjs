@@ -23,8 +23,8 @@ test("Solo il backend invia workflow_dispatch: nessuna credenziale nel frontend"
  assert.match(workflow,/cp index\.html app\.js week\.js style\.css sw\.js manifest\.webmanifest refresh-api\.json public\//);
  assert.match(app,/method:"POST",mode:"cors",cache:"no-store",credentials:"omit"/);
  assert.doesNotMatch(html+app,/api\.github\.com\/repos\/[^" ]+\/dispatches/);
- assert.doesNotMatch(html+app,/(?:Authorization:\s*Bearer|github_pat_[A-Za-z0-9]|ghp_[A-Za-z0-9]|GITHUB_ACTIONS_TOKEN)/);
- assert.equal(cfg.endpoint,"","Servizio pubblico non va attivato prima del deploy Worker");
+ assert.doesNotMatch(html+app,/(?:Authorization:\s*Bearer|github_pat_[A-Za-z0-9]|ghp_[A-Za-z0-9]|GITHUB_(?:ACTIONS_)?TOKEN)/);
+ assert.ok(["","https://virtus-volley-refresh.marco-motta76.workers.dev"].includes(cfg.endpoint));
 });
 test("Gestione blocchi globali 15 min e stato pubblicazione",()=>{
  assert.match(app,/function pollPublicRefreshStatus\(\)/);
