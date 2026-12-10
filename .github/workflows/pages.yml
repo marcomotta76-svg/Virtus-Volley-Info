@@ -96,7 +96,12 @@ jobs:
           import json
           p=json.load(open("public/data.json"))
           assert p["provenance"]["method"]=="direct-fipav"
-          assert len(p["competitions"])==9 and len(p["matches"])>=180
+          assert len(p["competitions"])==10 and len(p["matches"])>=180
+          # U14 Maschile Interritoriale: FIPAV Caserta campionato 94865
+          league=next((c for c in p["competitions"] if c["id"]=="ce-94865"), None)
+          assert league and league["standings"], "Manca la classifica U14M Interritoriale"
+          assert any(m["competitionId"]=="ce-94865" for m in p["matches"]), "Manca il calendario U14M"
+          assert any(t["isVirtus"] and "ce-94865" in t["competitionIds"] for t in p["teams"]), "Virtus U14M non riconosciuta"
           print("Confermato:",len(p["matches"]),"gare dirette FIPAV, nessun feed di terzi")
           PY
 

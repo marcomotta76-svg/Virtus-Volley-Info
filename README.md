@@ -16,14 +16,14 @@ La PWA include Home, ricerca di tutte le squadre nei gironi seguiti, scelta dell
 **Non utilizza feed di terzi, né il feed dell'app Kushnir.**
 
 Il sistema `importer/direct.py` legge direttamente:
-- [FIPAV Caserta](https://caserta.portalefipav.net/), calendari completi e classifiche di otto gironi provinciali.
+- [FIPAV Caserta](https://caserta.portalefipav.net/), calendari completi e classifiche di nove campionati territoriali e interterritoriali, compreso l'Under 14 Maschile Interritoriale (ID FIPAV 94865).
 - [FIPAV Campania](https://www.fipavcampania.it/mobile/), calendario, classifica e pagine di dettaglio della Serie D femminile, girone C.
 
 Il workflow `.github/workflows/pages.yml` aggiorna il sito automaticamente ogni tre ore, con controllo del formato e della coerenza dei dati. Se una fonte non risponde o un girone risulta illeggibile, il workflow fallisce e **non sostituisce la copia valida già pubblicata**.
 
 Le date e i parziali del campionato regionale provengono direttamente dalle pagine delle gare; quando disponibili vengono riutilizzati dalla precedente copia **già acquisita autonomamente** per limitare le richieste.
 
-Un giro diretto completo di test del 16 novembre 2026 ha trovato 9 gironi, 60 squadre, 400 gare e 156 date regionali. Altri campionati richiedono un aggiornamento della configurazione per le stagioni successive.
+L'acquisizione originale del 16 novembre 2026 comprendeva 9 competizioni, 60 squadre e 400 gare. Dal 10 dicembre 2026 la configurazione include anche il campionato **Under 14 Maschile Interritoriale** della Virtus Caserta (ID FIPAV Caserta 94865), per un totale di 10 competizioni monitorate. Per le stagioni successive rimane necessario verificare i nuovi identificativi e l'elenco dei campionati.
 
 **I dati non sono punteggi live.** Una partita non viene considerata conclusa solo perché è trascorso l'orario d'inizio.
 

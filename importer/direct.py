@@ -31,6 +31,7 @@ GIRONI_CE = {
   94304: ("Under 14 Femminile", "A"),
   94397: ("Under 14 Femminile", "B"),
   94233: ("Under 15 Femminile", "A"),
+  94865: ("Under 14 Maschile Interritoriale", "Unico"),
   94396: ("Under 15 Maschile", "Unico"),
   94228: ("Under 17 Femminile", "A"),
   94222: ("Under 19 Femminile", "A"),
@@ -354,7 +355,8 @@ def run(output,prior_path):
     for cid in GIRONI_CR:
         parse_cr_round(c,cid,prior_matches)
     # Validazione prima di rendere disponibile il file.
-    if len(c.comps)!=9 or len(c.matches)<180:raise ValueError("Campionati o gare mancanti")
+    if len(c.comps)!=len(GIRONI_CE)+len(GIRONI_CR) or len(c.matches)<180:
+        raise ValueError("Campionati o gare mancanti")
     for cid,meta in c.comps.items():
         if not meta["standings"] or c.matches_per_comp.get(cid,0)==0:
             raise ValueError(f"{cid}: calendario o classifica non validi")
