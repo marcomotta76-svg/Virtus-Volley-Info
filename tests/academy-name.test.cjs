@@ -11,11 +11,13 @@ const pos=app.indexOf("function matchRow(");
 const end=app.indexOf("\nfunction ",pos+12);
 assert.ok(pos>=0&&end>pos,"matchRow esiste");
 const teams={
- home:{id:"home",name:"VIRTUS CASERTA ACADEMY"},
+ home:{id:"home",name:"VIRTUS CASERTA ACADEMY",isVirtus:true},
  away:{id:"away",name:"HIDROS"},
  other:{id:"other",name:"VOLALTO S.NICOLA L.S"}
 };
 const run=vm.runInNewContext("("+app.slice(pos,end)+")",{
+ matchTone:m=>m.status==="played"?(m.homeId==="home"?"virtus-loss":"virtus-win"):"",
+ matchBadge:t=>t==="virtus-loss"?'<span>SCONFITTA</span>':"",
  competition:()=>({short:"U19 F · Gir. B"}),
  team:id=>teams[id],
  iconTeam:id=>'<img alt="" src="logo-'+id+'.png">',
@@ -29,8 +31,8 @@ const fixture={id:"gara-academy",homeId:"home",awayId:"away",competitionId:"test
 test("Nome completo Academy, classe mirata per squadra in casa",()=>{
  const card=run(fixture,true,true);
  assert.match(card,/<div class="match-team match-team-academy"><img[^>]+><span>VIRTUS CASERTA ACADEMY<\/span>/);
- assert.match(card,/home-match-played/);
- assert.match(card,/DISPUTATA/);
+ assert.match(card,/virtus-loss/);
+ assert.match(card,/SCONFITTA/);
  assert.match(card,/0 – 3/);
 });
 test("Academy in trasferta usa la stessa regola; gli avversari non cambiano",()=>{
@@ -48,7 +50,7 @@ test("Regole responsive Academy fino a 410px; versioni PWA coerenti",()=>{
  assert.match(css,/@media\(max-width:425px\)\{\s*\.match-team-academy\{font-size:12px/);
  assert.match(css,/@media\(max-width:410px\)\{\s*\.match-team-academy\{font-size:11\.5px;gap:4px/);
  assert.match(css,/@media\(max-width:330px\)\{\s*\.match-team-academy\{font-size:10px/);
- assert.match(html,/app\.js\?v=16/);
- assert.match(html,/style\.css\?v=16/);
- assert.match(sw,/virtus-volley-info-refresh-v16/);
+ assert.match(html,/app\.js\?v=17/);
+ assert.match(html,/style\.css\?v=17/);
+ assert.match(sw,/virtus-volley-info-refresh-v17/);
 });

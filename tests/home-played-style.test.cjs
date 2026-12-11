@@ -3,62 +3,48 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const vm=require("node:vm");
-const app=fs.readFileSync("app.js","utf8");
-const css=fs.readFileSync("style.css","utf8");
-const begin=app.indexOf("function matchRow(");
-const end=app.indexOf("\nfunction ",begin+12);
-assert.ok(begin>=0&&end>begin,"matchRow disponibile");
-const run=vm.runInNewContext("("+app.slice(begin,end)+")",{
- competition:()=>({short:"U14 F · Gir. A"}),
- team:id=>({id,name:id==="home"?"VOLALTO S. NICOLA":"VIRTUS CASERTA"}),
- route:(type,id)=>"#"+type+"/"+id,
- iconTeam:()=>"",
- esc:val=>String(val??""),
- day:()=> "19 nov",
- time:()=> "19:30",
- isPlayed:m=>m.status==="played"&&Array.isArray(m.score)
-});
-const fixture={id:"gara-1",competitionId:"c1",homeId:"home",awayId:"away",datetime:"2026-11-19T19:30:00+01:00",status:"played",score:[0,3]};
-test("Solo Home color petrolio per stato played e risultato FIPAV valido",()=>{
- const html=run(fixture,true,true);
- assert.match(html,/class="match-row home-match-played"/);
- assert.match(html,/home-match-badge">DISPUTATA</);
- assert.match(html,/0 – 3/);
- assert.match(html,/href="#match\/gara-1"/);
- assert.match(css,/\.match-row\.home-match-played\{/);
- assert.match(css,/\.today-match-panel \.match-row\.home-match-played\{/);
-});
-test("Altre pagine invarianti: niente badge ne colore con argomento predefinito",()=>{
- const normal=run(fixture);
- assert.doesNotMatch(normal,/home-match-played|home-match-badge|DISPUTATA/);
- assert.match(normal,/0 – 3/);
- assert.equal(normal,run(fixture,true,false));
-});
-test("Una gara programmata o passata senza risultato non e disputata",()=>{
- for(const m of [
-  {...fixture,status:"scheduled",score:null},
-  {...fixture,status:"scheduled",score:[0,3]},
-  {...fixture,status:"played",score:null},
-  {...fixture,status:"played",score:[]},
-  {...fixture,status:"played",score:[3]},
-  {...fixture,status:"played",score:[3,"0"]},
-  {...fixture,status:"played",score:[-1,3]},
- ]){
-  const html=run(m,true,true);
-  assert.doesNotMatch(html,/home-match-played|home-match-badge/);
+const code=fs.readFileSync("app.js","utf8").replace(/events\(\);loadData\(\);\s*$/,"");
+function setup(){
+ const ctx=vm.createContext({Intl,Date,Map,console});
+ vm.runInContext(code,ctx);
+ const data=JSON.parse(fs.readFileSync("data.json","utf8"));
+ ctx.data=data;
+ vm.runInContext('S.data=data;S.teamMap=new Map(data.teams.map(t=>[t.id,t]));S.compMap=new Map(data.competitions.map(c=>[c.id,c]));S.matchMap=new Map(data.matches.map(m=>[m.id,m]));',ctx);
+ return {ctx,data};
+}
+test("Colori da prospettiva Virtus, sia in casa sia in trasferta",()=>{
+ const {ctx}=setup();
+ vm.runInContext('S.teamMap=new Map([["v",{isVirtus:true}],["x",{}],["v2",{isVirtus:true}]]);',ctx);
+ for(const home of [true,false]){
+  for(const won of [true,false]){
+   ctx.fixture={homeId:home?"v":"x",awayId:home?"x":"v",status:"played",score:home===won?[3,1]:[1,3]};
+   assert.equal(vm.runInContext('matchTone(fixture)',ctx),won?"virtus-win":"virtus-loss");
+  }
  }
+ for(const score of [null,[],[3],[3,"1"],[-1,3],[2,2]]){
+  ctx.fixture={homeId:"v",awayId:"x",status:"played",score};
+  assert.equal(vm.runInContext('matchTone(fixture)',ctx),"virtus-pending");
+ }
+ ctx.fixture={homeId:"x",awayId:"x",status:"played",score:[3,0]};
+ assert.equal(vm.runInContext('matchTone(fixture)',ctx),"");
+ ctx.fixture={homeId:"v",awayId:"v2",status:"played",score:[3,0]};
+ assert.equal(vm.runInContext('matchTone(fixture)',ctx),"virtus-pending");
 });
-test("Home applica lo stile in entrambi gli elenchi senza modificare le altre pagine",()=>{
- const home=app.slice(app.indexOf("function home(){"),app.indexOf("\nfunction ",app.indexOf("function home(){")+12));
- assert.match(home,/for\(const game of todayGames\)out\+=matchRow\(game,true,true\)/);
- assert.match(home,/for\(const game of remainingGames\)\{/);
- assert.match(home,/out\+=matchRow\(game,true,true\)/);
- assert.match(home,/OGGI IN CAMPO/);
- const outside=app.replace(home,"");
- assert.doesNotMatch(outside,/\bmatchRow\([^;\n]*,\s*true,\s*true\)/);
-});
-test("Partita conclusa del giorno viene evidenziata anche in Oggi in campo senza classificazione LIVE",()=>{
- const html=run({...fixture,id:"oggi-19-nov"},true,true);
- assert.match(html,/DISPUTATA/);
- assert.doesNotMatch(html,/LIVE/);
+test("Gare Virtus reali con lo stesso esito in elenchi e dettaglio, altre gare neutre",()=>{
+ const {ctx,data}=setup();
+ for(const match of data.matches){
+  ctx.fixture=match;
+  const tone=vm.runInContext('matchTone(fixture)',ctx);
+  const card=vm.runInContext('matchRow(fixture)',ctx);
+  const detail=vm.runInContext('matchPage(fixture.id)',ctx);
+  if(tone){
+   assert.ok(card.includes('match-row '+tone));
+   assert.ok(detail.includes('hero '+tone));
+   const badge=vm.runInContext('matchBadge(matchTone(fixture))',ctx);
+   assert.ok(card.includes(badge)&&detail.includes(badge));
+  }else{
+   assert.doesNotMatch(card,/virtus-win|virtus-loss|virtus-pending|match-outcome/);
+   assert.doesNotMatch(detail,/virtus-win|virtus-loss|virtus-pending|match-outcome/);
+  }
+ }
 });

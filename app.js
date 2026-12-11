@@ -70,12 +70,24 @@ async function loadData(force=false,silent=false){
 }
 function toast(message){const e=$("#toast");e.textContent=message;e.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.hidden=true,3600)}
 function badgeCoverage(c){return c.coverage==="partial"?'<div class="notice">Calendario parziale: la fonte FIPAV non include ancora tutte le gare delle avversarie per questo girone. La classifica rimane completa.</div>':""}
+function matchTone(m){
+ const home=Boolean(team(m.homeId).isVirtus),away=Boolean(team(m.awayId).isVirtus);
+ if(!home&&!away)return "";
+ const valid=isPlayed(m)&&m.score.length===2&&m.score.every(v=>Number.isInteger(v)&&v>=0)&&m.score[0]!==m.score[1];
+ if(!valid||home&&away)return "virtus-pending";
+ const won=home?m.score[0]>m.score[1]:m.score[1]>m.score[0];
+ return won?"virtus-win":"virtus-loss";
+}
+function matchBadge(tone){
+ const label={"virtus-win":"VITTORIA","virtus-loss":"SCONFITTA"}[tone];
+ return label?'<span class="match-outcome">'+label+'</span>':"";
+}
 function matchRow(m,tag=true,highlightPlayed=false,showSchedule=false){
  const c=competition(m.competitionId),a=team(m.homeId),b=team(m.awayId);
  const academyA=a.name.trim().toUpperCase()==="VIRTUS CASERTA ACADEMY";
  const academyB=b.name.trim().toUpperCase()==="VIRTUS CASERTA ACADEMY";
- const completedHome=highlightPlayed&&isPlayed(m)&&m.score.length===2&&m.score.every(v=>Number.isInteger(v)&&v>=0);
- return '<a class="match-row'+(completedHome?' home-match-played':'')+'" href="'+route("match",m.id)+'"><div class="row-top"><span>'+esc(tag?c.short:"Giornata "+(m.round||"—"))+'</span><span>'+(completedHome?'<span class="home-match-badge">DISPUTATA</span>':'')+esc(showSchedule?(m.datetime?dayLong(m.datetime)+" · "+time(m.datetime):"Data e ora da definire"):day(m.datetime))+'</span></div><div class="match-body"><div class="match-team'+(academyA?' match-team-academy':'')+'">'+iconTeam(a.id)+'<span>'+esc(a.name)+'</span></div><div class="match-center">'+(isPlayed(m)?esc(m.score.join(" – ")):'<small>'+esc(time(m.datetime))+'</small>')+'</div><div class="match-team'+(academyB?' match-team-academy':'')+'">'+iconTeam(b.id)+'<span>'+esc(b.name)+'</span></div></div></a>';
+ const tone=matchTone(m);
+ return '<a class="match-row'+(tone?' '+tone:'')+'" href="'+route("match",m.id)+'"><div class="row-top"><span>'+esc(tag?c.short:"Giornata "+(m.round||"—"))+'</span><span>'+matchBadge(tone)+esc(showSchedule?(m.datetime?dayLong(m.datetime)+" · "+time(m.datetime):"Data e ora da definire"):day(m.datetime))+'</span></div><div class="match-body"><div class="match-team'+(academyA?' match-team-academy':'')+'">'+iconTeam(a.id)+'<span>'+esc(a.name)+'</span></div><div class="match-center">'+(isPlayed(m)?esc(m.score.join(" – ")):'<small>'+esc(time(m.datetime))+'</small>')+'</div><div class="match-team'+(academyB?' match-team-academy':'')+'">'+iconTeam(b.id)+'<span>'+esc(b.name)+'</span></div></div></a>';
 }
 function pageSection(title,body,link){return '<div class="section-title"><h2>'+title+'</h2>'+(link?'<a href="'+link+'">Vedi tutti</a>':"")+'</div>'+body}
 
@@ -87,7 +99,7 @@ function home(){
  const next=VirtusWeek.nextFavoriteMatch(S.data,favorite,now);
  const games=VirtusWeek.allVirtusMatches(S.data,week);
  const {today:todayGames,other:otherGames}=VirtusWeek.partitionTodayMatches(games,now);
- let out='<section class="hero home-feature" aria-label="Squadra preferita e prossima gara">';
+ let out='<section class="hero home-feature'+(next?' '+matchTone(next):'')+'" aria-label="Squadra preferita e prossima gara">';
  out+='<div class="home-feature-toolbar"><div class="home-feature-meta"><span class="home-feature-kicker">LA MIA SQUADRA</span>'+(selected?'<span class="home-feature-category">'+esc(competition(selected.competitionIds?.[0]).short)+'</span>':'')+'</div><button type="button" class="home-change-button" id="change-favorite" aria-label="Cambia squadra preferita">Cambia squadra</button></div>';
  if(next){
    const a=team(next.homeId),b=team(next.awayId);
@@ -166,7 +178,7 @@ function teamPage(id){
 function matchPage(id){
  const m=S.matchMap.get(id);if(!m)return '<div class="empty">Gara non trovata.</div>';
  const c=competition(m.competitionId),v=venue(m.venueId),a=team(m.homeId),b=team(m.awayId);
- let out='<a class="inline-button" href="javascript:history.back()">← Indietro</a><div class="hero"><div class="hero-heading"><span>'+esc(c.short)+'</span><span>GIORNATA '+esc(m.round||"—")+'</span></div><div class="hero-teams"><a class="hero-team" href="'+route("team",a.id)+'">'+bigIcon(a.id)+'<span>'+esc(a.name)+'</span></a><div class="versus">'+(isPlayed(m)?esc(m.score.join(" – ")):"VS")+'</div><a class="hero-team" href="'+route("team",b.id)+'">'+bigIcon(b.id)+'<span>'+esc(b.name)+'</span></a></div><div class="detail center">'+esc(m.statusLabel||"")+'</div></div>';
+ let out='<a class="inline-button" href="javascript:history.back()">← Indietro</a><div class="hero '+matchTone(m)+'">'+matchBadge(matchTone(m))+'<div class="hero-heading"><span>'+esc(c.short)+'</span><span>GIORNATA '+esc(m.round||"—")+'</span></div><div class="hero-teams"><a class="hero-team" href="'+route("team",a.id)+'">'+bigIcon(a.id)+'<span>'+esc(a.name)+'</span></a><div class="versus">'+(isPlayed(m)?esc(m.score.join(" – ")):"VS")+'</div><a class="hero-team" href="'+route("team",b.id)+'">'+bigIcon(b.id)+'<span>'+esc(b.name)+'</span></a></div><div class="detail center">'+esc(m.statusLabel||"")+'</div></div>';
  if(isPlayed(m)&&m.sets?.length)out+='<div class="card center"><div class="eyebrow">PARZIALI</div><p class="detail" style="margin-top:9px">'+esc(m.sets.map((x,i)=>(i+1)+"°: "+x.join("–")).join(" · "))+'</p></div>';
  out+='<div class="card"><div class="eyebrow">DETTAGLI GARA</div><p class="detail">Data: '+esc(dayLong(m.datetime))+'</p><p class="detail">Ora: '+esc(time(m.datetime))+'</p><p class="detail">Stato: '+esc(m.statusLabel||m.status)+'</p><p class="detail">Palestra: '+esc(v?.name||"Da definire")+'</p><p class="detail">'+esc(v?.address||"Indirizzo non disponibile")+'</p>';
  if(v&&(v.maps||v.lat||v.address)){const dest=(v.lat&&v.lon)?v.lat+","+v.lon:(v.address||v.name);out+='<a class="action-button" style="display:block;text-align:center;margin:14px 0" href="https://www.google.com/maps/dir/?api=1&amp;destination='+encodeURIComponent(dest)+'" target="_blank" rel="noopener noreferrer">Apri navigatore</a>'}
