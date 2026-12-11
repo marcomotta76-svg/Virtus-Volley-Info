@@ -302,8 +302,26 @@ def parse_cr_round(c,cid,previous):
             details={"datetime":old.get("datetime"),"venueId":old.get("venueId"),"sets":old.get("sets") or []}
             if details["venueId"] in previous_venues:
                 c.venues[details["venueId"]]=previous_venues[details["venueId"]]
-        if not reuse:
-            try:details=parse_cr_detail(c,cid,game)
+        # A cached schedule needs a fresh detail once the final result appears.
+        # Recheck missing/incomplete sets and corrected scores for every team.
+        cached_sets=details.get("sets",[]) if details else []
+        complete_sets=bool(score) and len(cached_sets)==sum(score) and all(
+            isinstance(pair,list) and len(pair)==2 and
+            all(isinstance(point,int) and point>=0 for point in pair) and pair[0]!=pair[1]
+            for pair in cached_sets
+        )
+        if complete_sets:
+            complete_sets=[sum(pair[0]>pair[1] for pair in cached_sets),
+                           sum(pair[1]>pair[0] for pair in cached_sets)]==score
+        if not reuse or score and (old.get("score")!=score or not complete_sets):
+            if details and old.get("score")!=score:
+                details["sets"]=[]
+            try:
+                fresh=parse_cr_detail(c,cid,game)
+                if details:
+                    details.update({key:value for key,value in fresh.items() if value})
+                else:
+                    details=fresh
             except Exception as exc:
                 print(f"CR {cid} gara {game}: dettaglio non raggiungibile: {exc}",flush=True)
         c.matches[gid]=dict(id=gid,competitionId=comp_id,round=round_no,
