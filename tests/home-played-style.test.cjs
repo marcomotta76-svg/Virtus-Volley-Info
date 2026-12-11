@@ -39,7 +39,8 @@ test("Gare Virtus reali con lo stesso esito in elenchi e dettaglio, altre gare n
   const detail=vm.runInContext('matchPage(fixture.id)',ctx);
   if(tone){
    assert.ok(card.includes('match-row '+tone));
-   assert.ok(detail.includes('hero '+tone));
+   if(tone==='virtus-pending')assert.doesNotMatch(detail,/virtus-pending/);
+   else assert.ok(detail.includes('hero '+tone));
    const badge=vm.runInContext('matchBadge(matchTone(fixture))',ctx);
    assert.ok(card.includes(badge)&&detail.includes(badge));
   }else{
@@ -64,4 +65,21 @@ test("Home colora solo vittorie e sconfitte, altre pagine evidenziano anche le g
  }
  const home=code.slice(code.indexOf("function home(){"),code.indexOf("function compSelect("));
  assert.doesNotMatch(home,/matchTone\(next\)/);
+});
+
+test("Pagina squadra senza ambra, risultati sempre evidenziati e calendario misto con ambra",()=>{
+ const {ctx,data}=setup();
+ for(const t of data.teams){
+  ctx.id=t.id;
+  const html=vm.runInContext('teamPage(id)',ctx);
+  assert.doesNotMatch(html,/virtus-pending/);
+  const matches=data.matches.filter(m=>m.homeId===t.id||m.awayId===t.id);
+  for(const m of matches){
+   ctx.fixture=m;
+   const tone=vm.runInContext('matchTone(fixture)',ctx);
+   if(tone==="virtus-win"||tone==="virtus-loss")assert.ok(html.includes(tone));
+  }
+ }
+ ctx.id=data.matches.find(m=>data.teams.some(t=>t.isVirtus&&(m.homeId===t.id||m.awayId===t.id))&&m.status!=="played").competitionId;
+ assert.match(vm.runInContext('S.calendar.comp=id;calendar()',ctx),/virtus-pending/);
 });
