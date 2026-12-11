@@ -48,3 +48,20 @@ test("Gare Virtus reali con lo stesso esito in elenchi e dettaglio, altre gare n
   }
  }
 });
+
+test("Home colora solo vittorie e sconfitte, altre pagine evidenziano anche le gare future",()=>{
+ const {ctx,data}=setup();
+ for(const match of data.matches){
+  ctx.fixture=match;
+  const tone=vm.runInContext('matchTone(fixture)',ctx);
+  const html=vm.runInContext('matchRow(fixture,true,true)',ctx);
+  if(tone==="virtus-pending"){
+   assert.doesNotMatch(html,/virtus-pending/);
+   assert.match(vm.runInContext('matchRow(fixture)',ctx),/virtus-pending/);
+  }else if(tone){
+   assert.ok(html.includes(tone));
+  }
+ }
+ const home=code.slice(code.indexOf("function home(){"),code.indexOf("function compSelect("));
+ assert.doesNotMatch(home,/matchTone\(next\)/);
+});

@@ -50,7 +50,7 @@ test("Regole responsive Academy fino a 410px; versioni PWA coerenti",()=>{
  assert.match(css,/@media\(max-width:425px\)\{\s*\.match-team-academy\{font-size:12px/);
  assert.match(css,/@media\(max-width:410px\)\{\s*\.match-team-academy\{font-size:11\.5px;gap:4px/);
  assert.match(css,/@media\(max-width:330px\)\{\s*\.match-team-academy\{font-size:10px/);
- assert.match(html,/app\.js\?v=17/);
- assert.match(html,/style\.css\?v=17/);
- assert.match(sw,/virtus-volley-info-refresh-v17/);
+ assert.match(html,/app\.js\?v=18/);
+ assert.match(html,/style\.css\?v=18/);
+ assert.match(sw,/virtus-volley-info-refresh-v18/);
 });

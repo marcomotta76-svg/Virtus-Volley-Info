@@ -86,7 +86,8 @@ function matchRow(m,tag=true,highlightPlayed=false,showSchedule=false){
  const c=competition(m.competitionId),a=team(m.homeId),b=team(m.awayId);
  const academyA=a.name.trim().toUpperCase()==="VIRTUS CASERTA ACADEMY";
  const academyB=b.name.trim().toUpperCase()==="VIRTUS CASERTA ACADEMY";
- const tone=matchTone(m);
+ const resultTone=matchTone(m);
+ const tone=highlightPlayed&&resultTone==="virtus-pending"?"":resultTone;
  return '<a class="match-row'+(tone?' '+tone:'')+'" href="'+route("match",m.id)+'"><div class="row-top"><span>'+esc(tag?c.short:"Giornata "+(m.round||"—"))+'</span><span>'+matchBadge(tone)+esc(showSchedule?(m.datetime?dayLong(m.datetime)+" · "+time(m.datetime):"Data e ora da definire"):day(m.datetime))+'</span></div><div class="match-body"><div class="match-team'+(academyA?' match-team-academy':'')+'">'+iconTeam(a.id)+'<span>'+esc(a.name)+'</span></div><div class="match-center">'+(isPlayed(m)?esc(m.score.join(" – ")):'<small>'+esc(time(m.datetime))+'</small>')+'</div><div class="match-team'+(academyB?' match-team-academy':'')+'">'+iconTeam(b.id)+'<span>'+esc(b.name)+'</span></div></div></a>';
 }
 function pageSection(title,body,link){return '<div class="section-title"><h2>'+title+'</h2>'+(link?'<a href="'+link+'">Vedi tutti</a>':"")+'</div>'+body}
@@ -99,7 +100,7 @@ function home(){
  const next=VirtusWeek.nextFavoriteMatch(S.data,favorite,now);
  const games=VirtusWeek.allVirtusMatches(S.data,week);
  const {today:todayGames,other:otherGames}=VirtusWeek.partitionTodayMatches(games,now);
- let out='<section class="hero home-feature'+(next?' '+matchTone(next):'')+'" aria-label="Squadra preferita e prossima gara">';
+ let out='<section class="hero home-feature" aria-label="Squadra preferita e prossima gara">';
  out+='<div class="home-feature-toolbar"><div class="home-feature-meta"><span class="home-feature-kicker">LA MIA SQUADRA</span>'+(selected?'<span class="home-feature-category">'+esc(competition(selected.competitionIds?.[0]).short)+'</span>':'')+'</div><button type="button" class="home-change-button" id="change-favorite" aria-label="Cambia squadra preferita">Cambia squadra</button></div>';
  if(next){
    const a=team(next.homeId),b=team(next.awayId);
