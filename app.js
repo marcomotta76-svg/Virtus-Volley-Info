@@ -1,5 +1,5 @@
 "use strict";
-const S={data:null,teamMap:new Map(),compMap:new Map(),matchMap:new Map(),venueMap:new Map(),favorite:null,calendar:{team:"all",comp:"all",range:"all"},standings:{comp:null},searchOpen:false,favoritePicker:false,loading:false,selected:null};
+const S={data:null,teamMap:new Map(),compMap:new Map(),matchMap:new Map(),venueMap:new Map(),favorite:null,calendar:{comp:null,range:"all"},standings:{comp:null},searchOpen:false,favoritePicker:false,loading:false,selected:null};
 const KEY_FAVORITE="virtus-info-favorite-v1",KEY_DATA="virtus-info-valid-data-v1";
 const $=q=>document.querySelector(q);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -70,12 +70,12 @@ async function loadData(force=false,silent=false){
 }
 function toast(message){const e=$("#toast");e.textContent=message;e.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.hidden=true,3600)}
 function badgeCoverage(c){return c.coverage==="partial"?'<div class="notice">Calendario parziale: la fonte FIPAV non include ancora tutte le gare delle avversarie per questo girone. La classifica rimane completa.</div>':""}
-function matchRow(m,tag=true,highlightPlayed=false){
+function matchRow(m,tag=true,highlightPlayed=false,showSchedule=false){
  const c=competition(m.competitionId),a=team(m.homeId),b=team(m.awayId);
  const academyA=a.name.trim().toUpperCase()==="VIRTUS CASERTA ACADEMY";
  const academyB=b.name.trim().toUpperCase()==="VIRTUS CASERTA ACADEMY";
  const completedHome=highlightPlayed&&isPlayed(m)&&m.score.length===2&&m.score.every(v=>Number.isInteger(v)&&v>=0);
- return '<a class="match-row'+(completedHome?' home-match-played':'')+'" href="'+route("match",m.id)+'"><div class="row-top"><span>'+esc(tag?c.short:"Giornata "+(m.round||"—"))+'</span><span>'+(completedHome?'<span class="home-match-badge">DISPUTATA</span>':'')+esc(day(m.datetime))+'</span></div><div class="match-body"><div class="match-team'+(academyA?' match-team-academy':'')+'">'+iconTeam(a.id)+'<span>'+esc(a.name)+'</span></div><div class="match-center">'+(isPlayed(m)?esc(m.score.join(" – ")):'<small>'+esc(time(m.datetime))+'</small>')+'</div><div class="match-team'+(academyB?' match-team-academy':'')+'">'+iconTeam(b.id)+'<span>'+esc(b.name)+'</span></div></div></a>';
+ return '<a class="match-row'+(completedHome?' home-match-played':'')+'" href="'+route("match",m.id)+'"><div class="row-top"><span>'+esc(tag?c.short:"Giornata "+(m.round||"—"))+'</span><span>'+(completedHome?'<span class="home-match-badge">DISPUTATA</span>':'')+esc(showSchedule?(m.datetime?dayLong(m.datetime)+" · "+time(m.datetime):"Data e ora da definire"):day(m.datetime))+'</span></div><div class="match-body"><div class="match-team'+(academyA?' match-team-academy':'')+'">'+iconTeam(a.id)+'<span>'+esc(a.name)+'</span></div><div class="match-center">'+(isPlayed(m)?esc(m.score.join(" – ")):'<small>'+esc(time(m.datetime))+'</small>')+'</div><div class="match-team'+(academyB?' match-team-academy':'')+'">'+iconTeam(b.id)+'<span>'+esc(b.name)+'</span></div></div></a>';
 }
 function pageSection(title,body,link){return '<div class="section-title"><h2>'+title+'</h2>'+(link?'<a href="'+link+'">Vedi tutti</a>':"")+'</div>'+body}
 
@@ -119,19 +119,30 @@ function home(){
  return out+foot();
 }
 function compSelect(selected,id="comp-select"){return '<select id="'+id+'" aria-label="Seleziona campionato">'+S.data.competitions.map(c=>'<option value="'+esc(c.id)+'" '+(selected===c.id?"selected":"")+'>'+esc(c.short)+'</option>').join("")+'</select>'}
-function teamSelect(selected,id="team-select",allowAll=true){
- const virtus=S.data.teams.filter(t=>t.isVirtus).sort((a,b)=>a.name.localeCompare(b.name,"it"));
- return '<select id="'+id+'" aria-label="Seleziona squadra">'+(allowAll?'<option value="all" '+(selected==="all"?"selected":"")+'>Tutte le Virtus</option>':"")+virtus.map(t=>'<option value="'+esc(t.id)+'" '+(selected===t.id?"selected":"")+'>'+esc(t.name)+" · "+esc(competition(t.competitionIds?.[0]).short)+'</option>').join("")+"</select>";
-}
 function calendar(){
- let f=S.calendar;
- let list=S.data.matches.filter(m=>(f.team==="all"?S.teamMap.get(m.homeId)?.isVirtus||S.teamMap.get(m.awayId)?.isVirtus:hasTeam(m,f.team))&&(f.comp==="all"||m.competitionId===f.comp));
- if(f.range==="future")list=list.filter(m=>!isPlayed(m));if(f.range==="results")list=list.filter(isPlayed);
- list.sort((a,b)=>(a.datetime||"9999").localeCompare(b.datetime||"9999"));
- let out='<div class="eyebrow">TUTTE LE PARTITE</div><h1 class="page-title">Calendario</h1><p class="intro">Seleziona squadra e campionato. Tocca una partita per aprire i dettagli.</p><div class="filters">'+teamSelect(f.team)+('<select id="calendar-comp"><option value="all">Tutti i campionati</option>'+S.data.competitions.map(c=>'<option value="'+esc(c.id)+'" '+(f.comp===c.id?"selected":"")+'>'+esc(c.short)+'</option>').join("")+'</select>')+'</div><div class="chips">'+[["all","Tutte"],["future","Da giocare"],["results","Risultati"]].map(([v,label])=>'<button class="chip '+(f.range===v?"active":"")+'" data-calendar-range="'+v+'" aria-pressed="'+(f.range===v)+'">'+label+'</button>').join("")+'</div>';
- if(f.comp!=="all")out+=badgeCoverage(competition(f.comp));
+ const f=S.calendar;
+ if(!S.compMap.has(f.comp)){
+  f.comp=team(S.favorite).competitionIds?.find(id=>S.compMap.has(id))||S.data.competitions[0]?.id;
+ }
+ const c=competition(f.comp);
+ let list=S.data.matches.filter(m=>m.competitionId===f.comp);
+ if(f.range==="future")list=list.filter(m=>!isPlayed(m));
+ if(f.range==="results")list=list.filter(isPlayed);
+ list.sort((a,b)=>String(a.round||"9999").localeCompare(String(b.round||"9999"),"it",{numeric:true})||
+  (a.datetime||"9999").localeCompare(b.datetime||"9999")||a.id.localeCompare(b.id));
+ let out='<div class="eyebrow">CAMPIONATI FIPAV</div><h1 class="page-title">Calendario</h1><div class="filters">'+compSelect(f.comp,"calendar-comp")+'</div><div class="chips">'+[["all","Tutte"],["future","Da giocare"],["results","Risultati"]].map(([v,label])=>'<button class="chip '+(f.range===v?"active":"")+'" data-calendar-range="'+v+'" aria-pressed="'+(f.range===v)+'">'+label+'</button>').join("")+'</div>';
+ out+=badgeCoverage(c);
  if(!list.length)return out+'<div class="empty">Nessuna partita disponibile con questi filtri.</div>'+foot();
- let last="",count=0;for(const m of list){const k=m.datetime?fmt(m.datetime,{day:"2-digit",month:"2-digit",year:"numeric"}):"Data da definire";if(k!==last){last=k;out+='<div class="date-line">'+esc(dayLong(m.datetime))+'</div>'}out+=matchRow(m);count++}return out+foot();
+ let lastRound=null;
+ for(const m of list){
+  const round=String(m.round||"");
+  if(round!==lastRound){
+   lastRound=round;
+   out+='<h2 class="date-line">'+esc(round?"Giornata "+round:"Giornata da definire")+'</h2>';
+  }
+  out+=matchRow(m,true,false,true);
+ }
+ return out+foot();
 }
 function rankTable(c){
  if(!c.standings?.length)return '<div class="empty">Classifica non ancora disponibile.</div>';
@@ -429,7 +440,6 @@ function events(){
  });
  $("#view").addEventListener("change",e=>{
   const id=e.target.id,v=e.target.value;
-  if(id==="team-select"){S.calendar.team=v;S.calendar.comp="all";render()}
   if(id==="calendar-comp"){S.calendar.comp=v;render()}
   if(id==="standings-comp"){S.standings.comp=v;render()}
  });

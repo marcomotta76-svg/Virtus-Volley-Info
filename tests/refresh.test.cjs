@@ -36,9 +36,9 @@ test("Gestione blocchi globali 15 min e stato pubblicazione",()=>{
  assert.doesNotMatch(app,/Su GitHub premi Run workflow e conferma/);
 });
 test("Frontend PWA cambia versione con aggiornamento e mantiene il fallback fino al deploy",()=>{
- assert.match(html,/style\.css\?v=15/);
- assert.match(html,/app\.js\?v=15/);
- assert.match(sw,/virtus-volley-info-refresh-v15/);
+ assert.match(html,/style\.css\?v=16/);
+ assert.match(html,/app\.js\?v=16/);
+ assert.match(sw,/virtus-volley-info-refresh-v16/);
  assert.match(html,/id="refresh-legacy"/);
  assert.match(app,/function startLegacyMonitor\(\)/);
  assert.match(html,/id="refresh-stop"/);

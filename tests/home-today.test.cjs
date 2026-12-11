@@ -16,7 +16,7 @@ test("Home presenta il pannello OGGI IN CAMPO prima delle altre gare",()=>{
  assert.ok(home.includes("VirtusWeek.partitionTodayMatches(games,now)"));
 });
 test("La presentazione dei risultati resta quella gia usata in tutte le pagine",()=>{
- assert.match(app,/function matchRow\(m,tag=true,highlightPlayed=false\)/);
+ assert.match(app,/function matchRow\(m,tag=true,highlightPlayed=false,showSchedule=false\)/);
  assert.match(app,/isPlayed\(m\)\?esc\(m.score.join\(" – "\)\)/);
  assert.match(css,/\.today-match-panel \.match-row\{/);
  assert.match(week,/function partitionTodayMatches\(games,now=new Date\(\)\)/);
